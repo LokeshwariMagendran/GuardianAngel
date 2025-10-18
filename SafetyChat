@@ -1,0 +1,141 @@
+import React, { useState, useRef, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Send, Bot, User, Loader2 } from "lucide-react";
+
+export default function SafetyChat() {
+  const [messages, setMessages] = useState([
+    {
+      role: "assistant",
+      content: "Hello! I'm your AI Safety Assistant. I'm here 24/7 to help with:\n\n• Safety advice and tips\n• Threat assessment\n• Scam detection\n• Emergency guidance\n• Cyber security concerns\n\nHow can I help keep you safe today?"
+    }
+  ]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = input.trim();
+    setInput("");
+    setMessages(prev => [...prev, { role: "user", content: userMessage }]);
+    setIsLoading(true);
+
+    const conversationHistory = messages.map(m => 
+      `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`
+    ).join('\n\n');
+
+    const prompt = `You are a professional AI Safety Assistant for the Guardian Angel app, designed to help women and vulnerable individuals stay safe.
+
+Context: The user is using a safety app with features like SOS alerts, trusted contacts, and incident logging.
+
+Conversation history:
+${conversationHistory}
+
+User: ${userMessage}
+
+Provide helpful, empathetic, and actionable safety advice. If the user describes a dangerous situation:
+1. Acknowledge their concern seriously
+2. Provide immediate safety steps
+3. Remind them they can use the SOS feature if needed
+4. Suggest contacting authorities if appropriate
+
+If they ask about scams/cyber threats, help identify red flags and protective measures.
+
+Keep responses concise, clear, and supportive. Focus on practical safety guidance.`;
+
+    const response = await base44.integrations.Core.InvokeLLM({
+      prompt: prompt,
+      add_context_from_internet: false
+    });
+
+    setMessages(prev => [...prev, { role: "assistant", content: response }]);
+    setIsLoading(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto h-[calc(100vh-8rem)]">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-teal-600 bg-clip-text text-transparent">
+            AI Safety Assistant
+          </h1>
+          <p className="text-gray-600 mt-1">24/7 safety guidance and threat detection</p>
+        </div>
+
+        <Card className="h-[calc(100%-5rem)] flex flex-col border-purple-100 bg-white/90 backdrop-blur-sm shadow-lg">
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                {message.role === 'assistant' && (
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-teal-500 flex items-center justify-center flex-shrink-0">
+                    <Bot className="w-5 h-5 text-white" />
+                  </div>
+                )}
+                <div
+                  className={`max-w-[80%] rounded-2xl px-4 py-3 ${
+                    message.role === 'user'
+                      ? 'bg-gradient-to-r from-purple-500 to-teal-500 text-white'
+                      : 'bg-gray-100 text-gray-900'
+                  }`}
+                >
+                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                </div>
+                {message.role === 'user' && (
+                  <div className="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center flex-shrink-0">
+                    <User className="w-5 h-5 text-gray-600" />
+                  </div>
+                )}
+              </div>
+            ))}
+            {isLoading && (
+              <div className="flex gap-3 justify-start">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-teal-500 flex items-center justify-center">
+                  <Bot className="w-5 h-5 text-white" />
+                </div>
+                <div className="bg-gray-100 rounded-2xl px-4 py-3">
+                  <Loader2 className="w-5 h-5 animate-spin text-purple-600" />
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-4 border-t border-purple-100">
+            <div className="flex gap-2">
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask about safety, threats, or get advice..."
+                className="flex-1"
+                disabled={isLoading}
+              />
+              <Button
+                type="submit"
+                disabled={isLoading || !input.trim()}
+                className="bg-gradient-to-r from-purple-500 to-teal-500 hover:from-purple-600 hover:to-teal-600"
+              >
+                <Send className="w-5 h-5" />
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
+    </div>
+  );
+}

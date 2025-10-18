@@ -1,0 +1,75 @@
+import React from "react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { AlertCircle, MapPin, CheckCircle } from "lucide-react";
+
+const alertTypeColors = {
+  sos: "bg-red-100 text-red-800 border-red-200",
+  suspicious_activity: "bg-orange-100 text-orange-800 border-orange-200",
+  feeling_unsafe: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  medical: "bg-purple-100 text-purple-800 border-purple-200",
+  other: "bg-gray-100 text-gray-800 border-gray-200"
+};
+
+export default function RecentAlerts({ alerts }) {
+  if (alerts.length === 0) {
+    return (
+      <Card className="border-purple-100 bg-white/80 backdrop-blur-sm">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-purple-600" />
+            Recent Alerts
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8 text-gray-500">
+            <CheckCircle className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+            <p>No alerts triggered yet. Stay safe!</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-purple-100 bg-white/80 backdrop-blur-sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <AlertCircle className="w-5 h-5 text-purple-600" />
+          Recent Alerts
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {alerts.map((alert) => (
+            <div key={alert.id} className="flex items-start gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge className={alertTypeColors[alert.alert_type]}>
+                    {alert.alert_type.replace(/_/g, ' ')}
+                  </Badge>
+                  <span className="text-xs text-gray-500">
+                    {format(new Date(alert.created_date), 'MMM d, h:mm a')}
+                  </span>
+                </div>
+                {alert.notes && (
+                  <p className="text-sm text-gray-600 mb-2">{alert.notes}</p>
+                )}
+                {alert.location && (
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <MapPin className="w-3 h-3" />
+                    <span className="truncate">{alert.location.address}</span>
+                  </div>
+                )}
+              </div>
+              <Badge variant={alert.status === 'resolved' ? 'success' : 'default'}>
+                {alert.status}
+              </Badge>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

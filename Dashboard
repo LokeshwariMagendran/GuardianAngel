@@ -1,0 +1,131 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { AlertCircle, MapPin, Phone, Heart, Shield, MessageSquare } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+import SOSButton from "../components/dashboard/SOSButton";
+import QuickActions from "../components/dashboard/QuickActions";
+import RecentAlerts from "../components/dashboard/RecentAlerts";
+import SafetyTips from "../components/dashboard/SafetyTips";
+
+export default function Dashboard() {
+  const [user, setUser] = useState(null);
+  const [location, setLocation] = useState(null);
+  const [locationError, setLocationError] = useState(null);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      const userData = await base44.auth.me();
+      setUser(userData);
+    };
+    fetchUser();
+  }, []);
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        },
+        (error) => {
+          setLocationError("Please enable location services for emergency features");
+        }
+      );
+    }
+  }, []);
+
+  const { data: contacts = [] } = useQuery({
+    queryKey: ['trusted-contacts'],
+    queryFn: () => base44.entities.TrustedContact.filter({ is_active: true }, 'priority'),
+    initialData: [],
+  });
+
+  const { data: alerts = [] } = useQuery({
+    queryKey: ['emergency-alerts'],
+    queryFn: () => base44.entities.EmergencyAlert.list('-created_date', 5),
+    initialData: [],
+  });
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 p-4 md:p-8">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-purple-600 to-teal-600 bg-clip-text text-transparent">
+              Welcome, {user?.full_name?.split(' ')[0] || 'Guardian'}
+            </h1>
+            <p className="text-gray-600 mt-1">You're protected. Stay safe.</p>
+          </div>
+          {location && (
+            <div className="flex items-center gap-2 bg-white rounded-xl px-4 py-2 shadow-sm border border-purple-100">
+              <MapPin className="w-4 h-4 text-teal-500" />
+              <span className="text-sm text-gray-600">Location Active</span>
+            </div>
+          )}
+        </div>
+
+        {locationError && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{locationError}</AlertDescription>
+          </Alert>
+        )}
+
+        {contacts.length === 0 && (
+          <Alert className="bg-amber-50 border-amber-200">
+            <AlertCircle className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800">
+              No trusted contacts added yet.{' '}
+              <Link to={createPageUrl("Contacts")} className="underline font-medium">
+                Add contacts now
+              </Link>{' '}
+              to enable emergency alerts.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <SOSButton location={location} contacts={contacts} />
+            <QuickActions />
+            <RecentAlerts alerts={alerts} />
+          </div>
+
+          <div className="space-y-6">
+            <Card className="p-6 bg-gradient-to-br from-purple-500 to-teal-500 text-white shadow-xl">
+              <Shield className="w-12 h-12 mb-4 opacity-90" />
+              <h3 className="text-xl font-bold mb-2">24/7 Protection</h3>
+              <p className="text-purple-100 text-sm mb-4">
+                Guardian Angel is always watching over you. Your safety is our priority.
+              </p>
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Phone className="w-4 h-4" />
+                  <span>{contacts.length} Trusted Contacts</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4" />
+                  <span>Emergency Profile {user?.blood_type ? 'Complete' : 'Pending'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4" />
+                  <span>AI Assistant Ready</span>
+                </div>
+              </div>
+            </Card>
+
+            <SafetyTips />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

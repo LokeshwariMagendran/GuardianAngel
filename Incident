@@ -1,0 +1,57 @@
+{
+  "name": "Incident",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Brief description of incident"
+    },
+    "incident_type": {
+      "type": "string",
+      "enum": [
+        "harassment",
+        "stalking",
+        "theft",
+        "assault",
+        "scam",
+        "cyber_threat",
+        "other"
+      ],
+      "description": "Type of incident"
+    },
+    "date_occurred": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When incident occurred"
+    },
+    "location": {
+      "type": "string",
+      "description": "Where incident occurred"
+    },
+    "description": {
+      "type": "string",
+      "description": "Detailed description"
+    },
+    "evidence_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "URLs of uploaded evidence files"
+    },
+    "reported_to_authorities": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether reported to police"
+    },
+    "case_number": {
+      "type": "string",
+      "description": "Police case number if reported"
+    }
+  },
+  "required": [
+    "title",
+    "incident_type",
+    "date_occurred"
+  ]
+}

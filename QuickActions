@@ -1,0 +1,54 @@
+import React from "react";
+import { Card } from "@/components/ui/card";
+import { MessageCircle, Map, FileText, UserPlus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+
+const actions = [
+  {
+    title: "AI Safety Chat",
+    description: "Get instant safety advice",
+    icon: MessageCircle,
+    color: "from-purple-500 to-purple-600",
+    page: "SafetyChat"
+  },
+  {
+    title: "Check Route Safety",
+    description: "Find safest path",
+    icon: Map,
+    color: "from-teal-500 to-teal-600",
+    page: "RouteSafety"
+  },
+  {
+    title: "Log Incident",
+    description: "Document evidence",
+    icon: FileText,
+    color: "from-blue-500 to-blue-600",
+    page: "IncidentLogger"
+  },
+  {
+    title: "Add Contact",
+    description: "Expand safety network",
+    icon: UserPlus,
+    color: "from-pink-500 to-pink-600",
+    page: "Contacts"
+  },
+];
+
+export default function QuickActions() {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {actions.map((action) => (
+        <Link key={action.title} to={createPageUrl(action.page)}>
+          <Card className="p-4 hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 cursor-pointer border-purple-100 bg-white/80 backdrop-blur-sm">
+            <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center mb-3 shadow-md`}>
+              <action.icon className="w-6 h-6 text-white" />
+            </div>
+            <h3 className="font-semibold text-gray-900 mb-1">{action.title}</h3>
+            <p className="text-xs text-gray-500">{action.description}</p>
+          </Card>
+        </Link>
+      ))}
+    </div>
+  );
+}

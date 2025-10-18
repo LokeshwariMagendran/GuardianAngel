@@ -1,0 +1,61 @@
+{
+  "name": "EmergencyAlert",
+  "type": "object",
+  "properties": {
+    "alert_type": {
+      "type": "string",
+      "enum": [
+        "sos",
+        "suspicious_activity",
+        "feeling_unsafe",
+        "medical",
+        "other"
+      ],
+      "description": "Type of emergency"
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string"
+        }
+      },
+      "description": "Location when alert was triggered"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional details about the situation"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "resolved",
+        "false_alarm"
+      ],
+      "default": "active",
+      "description": "Current status of alert"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When alert was resolved"
+    },
+    "contacts_notified": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs of contacts that were notified"
+    }
+  },
+  "required": [
+    "alert_type"
+  ]
+}

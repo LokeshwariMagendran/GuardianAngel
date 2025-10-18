@@ -1,0 +1,108 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+
+import ContactList from "../components/contacts/ContactList";
+import ContactForm from "../components/contacts/ContactForm";
+
+export default function Contacts() {
+  const [showForm, setShowForm] = useState(false);
+  const [editingContact, setEditingContact] = useState(null);
+  const queryClient = useQueryClient();
+
+  const { data: contacts = [], isLoading } = useQuery({
+    queryKey: ['trusted-contacts'],
+    queryFn: () => base44.entities.TrustedContact.list('priority'),
+    initialData: [],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.TrustedContact.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trusted-contacts'] });
+      setShowForm(false);
+      setEditingContact(null);
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.TrustedContact.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trusted-contacts'] });
+      setShowForm(false);
+      setEditingContact(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.TrustedContact.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trusted-contacts'] });
+    },
+  });
+
+  const handleSubmit = (data) => {
+    if (editingContact) {
+      updateMutation.mutate({ id: editingContact.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const handleEdit = (contact) => {
+    setEditingContact(contact);
+    setShowForm(true);
+  };
+
+  const handleDelete = (id) => {
+    if (confirm("Are you sure you want to remove this contact?")) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const handleCancel = () => {
+    setShowForm(false);
+    setEditingContact(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-teal-600 bg-clip-text text-transparent">
+              Trusted Contacts
+            </h1>
+            <p className="text-gray-600 mt-1">Manage your emergency contact network</p>
+          </div>
+          <Button
+            onClick={() => setShowForm(!showForm)}
+            className="bg-gradient-to-r from-purple-500 to-teal-500 hover:from-purple-600 hover:to-teal-600"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Add Contact
+          </Button>
+        </div>
+
+        {showForm && (
+          <ContactForm
+            contact={editingContact}
+            onSubmit={handleSubmit}
+            onCancel={handleCancel}
+            isSubmitting={createMutation.isPending || updateMutation.isPending}
+          />
+        )}
+
+        <ContactList
+          contacts={contacts}
+          isLoading={isLoading}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onToggleActive={updateMutation.mutate}
+        />
+      </div>
+    </div>
+  );
+}

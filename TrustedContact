@@ -1,0 +1,47 @@
+{
+  "name": "TrustedContact",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Contact's full name"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Phone number"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Email address"
+    },
+    "relationship": {
+      "type": "string",
+      "enum": [
+        "family",
+        "friend",
+        "partner",
+        "colleague",
+        "emergency_service"
+      ],
+      "description": "Relationship to user"
+    },
+    "priority": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Contact priority (1 is highest)"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether contact should receive alerts"
+    }
+  },
+  "required": [
+    "name",
+    "phone",
+    "relationship",
+    "priority"
+  ]
+}

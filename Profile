@@ -1,0 +1,313 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { User, Heart, Phone, Save, Loader2, AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+export default function Profile() {
+  const [user, setUser] = useState(null);
+  const [formData, setFormData] = useState({
+    phone: "",
+    blood_type: "",
+    allergies: [],
+    medical_conditions: [],
+    medications: [],
+    emergency_notes: ""
+  });
+  const [allergyInput, setAllergyInput] = useState("");
+  const [conditionInput, setConditionInput] = useState("");
+  const [medicationInput, setMedicationInput] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      const userData = await base44.auth.me();
+      setUser(userData);
+      setFormData({
+        phone: userData.phone || "",
+        blood_type: userData.blood_type || "",
+        allergies: userData.allergies || [],
+        medical_conditions: userData.medical_conditions || [],
+        medications: userData.medications || [],
+        emergency_notes: userData.emergency_notes || ""
+      });
+    };
+    fetchUser();
+  }, []);
+
+  const updateMutation = useMutation({
+    mutationFn: (data) => base44.auth.updateMe(data),
+    onSuccess: () => {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    updateMutation.mutate(formData);
+  };
+
+  const addItem = (field, value, setter) => {
+    if (value.trim()) {
+      setFormData({
+        ...formData,
+        [field]: [...formData[field], value.trim()]
+      });
+      setter("");
+    }
+  };
+
+  const removeItem = (field, index) => {
+    setFormData({
+      ...formData,
+      [field]: formData[field].filter((_, i) => i !== index)
+    });
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-teal-600 bg-clip-text text-transparent">
+            Emergency Profile
+          </h1>
+          <p className="text-gray-600 mt-1">Keep your emergency information up to date</p>
+        </div>
+
+        {saved && (
+          <Alert className="mb-6 bg-green-50 border-green-200">
+            <AlertCircle className="h-4 w-4 text-green-600" />
+            <AlertDescription className="text-green-800">
+              Profile updated successfully!
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <Card className="shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+            <CardHeader className="border-b border-purple-100">
+              <CardTitle className="flex items-center gap-2">
+                <User className="w-5 h-5 text-purple-600" />
+                Personal Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <Label>Full Name</Label>
+                  <Input value={user.full_name} disabled className="bg-gray-50" />
+                  <p className="text-xs text-gray-500 mt-1">Cannot be changed</p>
+                </div>
+                <div>
+                  <Label>Email</Label>
+                  <Input value={user.email} disabled className="bg-gray-50" />
+                  <p className="text-xs text-gray-500 mt-1">Cannot be changed</p>
+                </div>
+                <div className="md:col-span-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                    <Input
+                      id="phone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                      placeholder="+1 (555) 123-4567"
+                      className="pl-10"
+                    />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+            <CardHeader className="border-b border-purple-100">
+              <CardTitle className="flex items-center gap-2">
+                <Heart className="w-5 h-5 text-red-500" />
+                Medical Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-6">
+              <div>
+                <Label htmlFor="blood_type">Blood Type</Label>
+                <Select
+                  value={formData.blood_type}
+                  onValueChange={(value) => setFormData({...formData, blood_type: value})}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select blood type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A+">A+</SelectItem>
+                    <SelectItem value="A-">A-</SelectItem>
+                    <SelectItem value="B+">B+</SelectItem>
+                    <SelectItem value="B-">B-</SelectItem>
+                    <SelectItem value="AB+">AB+</SelectItem>
+                    <SelectItem value="AB-">AB-</SelectItem>
+                    <SelectItem value="O+">O+</SelectItem>
+                    <SelectItem value="O-">O-</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label>Allergies</Label>
+                <div className="flex gap-2 mb-2">
+                  <Input
+                    value={allergyInput}
+                    onChange={(e) => setAllergyInput(e.target.value)}
+                    placeholder="e.g., Penicillin, Peanuts"
+                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addItem('allergies', allergyInput, setAllergyInput))}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => addItem('allergies', allergyInput, setAllergyInput)}
+                    variant="outline"
+                  >
+                    Add
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {formData.allergies.map((allergy, index) => (
+                    <span
+                      key={index}
+                      className="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm flex items-center gap-2"
+                    >
+                      {allergy}
+                      <button
+                        type="button"
+                        onClick={() => removeItem('allergies', index)}
+                        className="hover:text-red-900"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <Label>Medical Conditions</Label>
+                <div className="flex gap-2 mb-2">
+                  <Input
+                    value={conditionInput}
+                    onChange={(e) => setConditionInput(e.target.value)}
+                    placeholder="e.g., Diabetes, Asthma"
+                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addItem('medical_conditions', conditionInput, setConditionInput))}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => addItem('medical_conditions', conditionInput, setConditionInput)}
+                    variant="outline"
+                  >
+                    Add
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {formData.medical_conditions.map((condition, index) => (
+                    <span
+                      key={index}
+                      className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm flex items-center gap-2"
+                    >
+                      {condition}
+                      <button
+                        type="button"
+                        onClick={() => removeItem('medical_conditions', index)}
+                        className="hover:text-purple-900"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <Label>Current Medications</Label>
+                <div className="flex gap-2 mb-2">
+                  <Input
+                    value={medicationInput}
+                    onChange={(e) => setMedicationInput(e.target.value)}
+                    placeholder="e.g., Insulin, Albuterol"
+                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addItem('medications', medicationInput, setMedicationInput))}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => addItem('medications', medicationInput, setMedicationInput)}
+                    variant="outline"
+                  >
+                    Add
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {formData.medications.map((medication, index) => (
+                    <span
+                      key={index}
+                      className="bg-teal-100 text-teal-800 px-3 py-1 rounded-full text-sm flex items-center gap-2"
+                    >
+                      {medication}
+                      <button
+                        type="button"
+                        onClick={() => removeItem('medications', index)}
+                        className="hover:text-teal-900"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="emergency_notes">Additional Emergency Notes</Label>
+                <Textarea
+                  id="emergency_notes"
+                  value={formData.emergency_notes}
+                  onChange={(e) => setFormData({...formData, emergency_notes: e.target.value})}
+                  placeholder="Any other important information emergency responders should know..."
+                  rows={4}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              disabled={updateMutation.isPending}
+              className="bg-gradient-to-r from-purple-500 to-teal-500 hover:from-purple-600 hover:to-teal-600 px-8"
+            >
+              {updateMutation.isPending ? (
+                <>
+                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5 mr-2" />
+                  Save Profile
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

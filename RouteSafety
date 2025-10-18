@@ -1,0 +1,318 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { MapPin, Navigation, AlertTriangle, CheckCircle, Loader2, Clock, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+export default function RouteSafety() {
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState(null);
+
+  const analyzeRoute = async () => {
+    if (!origin || !destination) return;
+
+    setIsAnalyzing(true);
+    setAnalysis(null);
+
+    const currentHour = new Date().getHours();
+    const timeOfDay = currentHour >= 6 && currentHour < 18 ? "daytime" : "nighttime";
+
+    const prompt = `You are a safety expert analyzing a travel route for a person's safety.
+
+Origin: ${origin}
+Destination: ${destination}
+Time of Travel: ${timeOfDay} (current time)
+
+Provide a comprehensive safety analysis in the following JSON format:
+{
+  "overall_safety_score": <number 1-10, where 10 is safest>,
+  "safety_level": "<safe/moderate/caution>",
+  "key_safety_factors": [
+    "factor 1",
+    "factor 2",
+    "factor 3"
+  ],
+  "recommended_routes": [
+    {
+      "name": "Main Route / Alternative Route 1 / Alternative Route 2",
+      "description": "brief description",
+      "safety_score": <1-10>,
+      "estimated_time": "X minutes"
+    }
+  ],
+  "safety_tips": [
+    "specific tip 1",
+    "specific tip 2",
+    "specific tip 3"
+  ],
+  "areas_to_avoid": ["area1", "area2"],
+  "best_time_to_travel": "suggestion"
+}
+
+Consider:
+- Well-lit streets
+- Population density
+- Public transportation availability
+- Historical crime data (if known for major cities)
+- Time of day
+- Traffic patterns
+
+Be specific and actionable.`;
+
+    const response = await base44.integrations.Core.InvokeLLM({
+      prompt: prompt,
+      add_context_from_internet: true,
+      response_json_schema: {
+        type: "object",
+        properties: {
+          overall_safety_score: { type: "number" },
+          safety_level: { type: "string" },
+          key_safety_factors: { type: "array", items: { type: "string" } },
+          recommended_routes: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                name: { type: "string" },
+                description: { type: "string" },
+                safety_score: { type: "number" },
+                estimated_time: { type: "string" }
+              }
+            }
+          },
+          safety_tips: { type: "array", items: { type: "string" } },
+          areas_to_avoid: { type: "array", items: { type: "string" } },
+          best_time_to_travel: { type: "string" }
+        }
+      }
+    });
+
+    setAnalysis(response);
+    setIsAnalyzing(false);
+  };
+
+  const getSafetyColor = (level) => {
+    switch (level?.toLowerCase()) {
+      case 'safe':
+        return 'bg-green-100 text-green-800 border-green-200';
+      case 'moderate':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'caution':
+        return 'bg-red-100 text-red-800 border-red-200';
+      default:
+        return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-teal-50 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-teal-600 bg-clip-text text-transparent">
+            Route Safety Checker
+          </h1>
+          <p className="text-gray-600 mt-1">AI-powered safety analysis for your journey</p>
+        </div>
+
+        <Card className="mb-6 shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+          <CardHeader className="border-b border-purple-100">
+            <CardTitle className="flex items-center gap-2">
+              <Navigation className="w-5 h-5 text-purple-600" />
+              Enter Your Route
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="origin">Starting Location</Label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                  <Input
+                    id="origin"
+                    value={origin}
+                    onChange={(e) => setOrigin(e.target.value)}
+                    placeholder="Enter starting address or location"
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="destination">Destination</Label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+                  <Input
+                    id="destination"
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    placeholder="Enter destination address or location"
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+
+              <Button
+                onClick={analyzeRoute}
+                disabled={!origin || !destination || isAnalyzing}
+                className="w-full bg-gradient-to-r from-purple-500 to-teal-500 hover:from-purple-600 hover:to-teal-600"
+              >
+                {isAnalyzing ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                    Analyzing Safety...
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-5 h-5 mr-2" />
+                    Analyze Route Safety
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {analysis && (
+          <div className="space-y-6">
+            <Card className="shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+              <CardHeader className="border-b border-purple-100">
+                <div className="flex items-center justify-between">
+                  <CardTitle>Safety Assessment</CardTitle>
+                  <Badge className={getSafetyColor(analysis.safety_level)}>
+                    {analysis.safety_level?.toUpperCase()}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500 mb-2">Overall Safety Score</p>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 bg-gray-200 rounded-full h-3">
+                        <div
+                          className="bg-gradient-to-r from-purple-500 to-teal-500 h-3 rounded-full transition-all duration-500"
+                          style={{ width: `${(analysis.overall_safety_score / 10) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-2xl font-bold text-purple-600">
+                        {analysis.overall_safety_score}/10
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {analysis.key_safety_factors?.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                      <CheckCircle className="w-5 h-5 text-teal-600" />
+                      Key Safety Factors
+                    </h3>
+                    <div className="space-y-2">
+                      {analysis.key_safety_factors.map((factor, index) => (
+                        <div key={index} className="flex items-start gap-2 text-sm text-gray-700">
+                          <span className="text-teal-600 mt-0.5">•</span>
+                          <span>{factor}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analysis.best_time_to_travel && (
+                  <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                    <div className="flex items-start gap-2">
+                      <Clock className="w-5 h-5 text-purple-600 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-purple-900 mb-1">Best Time to Travel</p>
+                        <p className="text-sm text-purple-700">{analysis.best_time_to_travel}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {analysis.recommended_routes?.length > 0 && (
+              <Card className="shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+                <CardHeader className="border-b border-purple-100">
+                  <CardTitle className="flex items-center gap-2">
+                    <Navigation className="w-5 h-5 text-purple-600" />
+                    Recommended Routes
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  <div className="space-y-4">
+                    {analysis.recommended_routes.map((route, index) => (
+                      <div key={index} className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="flex items-start justify-between mb-2">
+                          <h4 className="font-semibold text-gray-900">{route.name}</h4>
+                          <Badge variant="outline">
+                            Safety: {route.safety_score}/10
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-gray-600 mb-2">{route.description}</p>
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                          <Clock className="w-4 h-4" />
+                          <span>{route.estimated_time}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="grid md:grid-cols-2 gap-6">
+              {analysis.safety_tips?.length > 0 && (
+                <Card className="shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+                  <CardHeader className="border-b border-purple-100">
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <CheckCircle className="w-5 h-5 text-teal-600" />
+                      Safety Tips
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <div className="space-y-3">
+                      {analysis.safety_tips.map((tip, index) => (
+                        <div key={index} className="flex items-start gap-2 text-sm">
+                          <span className="text-teal-600 font-bold">✓</span>
+                          <span className="text-gray-700">{tip}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {analysis.areas_to_avoid?.length > 0 && (
+                <Card className="shadow-lg border-red-100 bg-white/90 backdrop-blur-sm">
+                  <CardHeader className="border-b border-red-100">
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <AlertTriangle className="w-5 h-5 text-red-600" />
+                      Areas to Avoid
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <div className="space-y-3">
+                      {analysis.areas_to_avoid.map((area, index) => (
+                        <div key={index} className="flex items-start gap-2 text-sm">
+                          <span className="text-red-600 font-bold">!</span>
+                          <span className="text-gray-700">{area}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

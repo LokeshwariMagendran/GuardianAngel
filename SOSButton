@@ -1,0 +1,204 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { AlertTriangle, CheckCircle, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+export default function SOSButton({ location, contacts }) {
+  const [showDialog, setShowDialog] = useState(false);
+  const [alertType, setAlertType] = useState("sos");
+  const [notes, setNotes] = useState("");
+  const [isConfirming, setIsConfirming] = useState(false);
+  const queryClient = useQueryClient();
+
+  const triggerSOSMutation = useMutation({
+    mutationFn: async (alertData) => {
+      const alert = await base44.entities.EmergencyAlert.create(alertData);
+      
+      // Send emails to all active contacts
+      for (const contact of contacts) {
+        if (contact.is_active) {
+          await base44.integrations.Core.SendEmail({
+            to: contact.email,
+            subject: `🚨 EMERGENCY ALERT from Guardian Angel`,
+            body: `
+EMERGENCY ALERT
+
+${alertData.alert_type.toUpperCase()} alert triggered.
+
+Location: ${alertData.location?.address || 'Location unavailable'}
+Coordinates: ${alertData.location?.latitude}, ${alertData.location?.longitude}
+
+Additional Notes: ${alertData.notes || 'None'}
+
+This is an automated emergency alert. Please contact the person immediately or call emergency services if needed.
+
+Time: ${new Date().toLocaleString()}
+            `
+          });
+        }
+      }
+      
+      return alert;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['emergency-alerts'] });
+      setShowDialog(false);
+      setIsConfirming(false);
+      setNotes("");
+      setAlertType("sos");
+    },
+  });
+
+  const handleSOSClick = () => {
+    if (contacts.length === 0) {
+      alert("Please add trusted contacts before triggering an SOS alert.");
+      return;
+    }
+    setShowDialog(true);
+  };
+
+  const confirmSOS = async () => {
+    setIsConfirming(true);
+    
+    let locationData = null;
+    if (location) {
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${location.latitude}&lon=${location.longitude}`
+        );
+        const data = await response.json();
+        locationData = {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          address: data.display_name || `${location.latitude}, ${location.longitude}`
+        };
+      } catch (error) {
+        locationData = {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          address: `${location.latitude}, ${location.longitude}`
+        };
+      }
+    }
+
+    await triggerSOSMutation.mutateAsync({
+      alert_type: alertType,
+      location: locationData,
+      notes: notes,
+      status: "active",
+      contacts_notified: contacts.map(c => c.id)
+    });
+  };
+
+  return (
+    <>
+      <Card className="relative overflow-hidden bg-gradient-to-br from-red-50 to-pink-50 border-2 border-red-200">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-red-500 opacity-5 rounded-full -translate-y-32 translate-x-32" />
+        <div className="p-8 relative">
+          <div className="text-center space-y-4">
+            <h2 className="text-2xl font-bold text-gray-900">Emergency SOS</h2>
+            <p className="text-gray-600">Press and hold to trigger emergency alert</p>
+            
+            <button
+              onClick={handleSOSClick}
+              className="w-48 h-48 mx-auto rounded-full bg-gradient-to-br from-red-500 to-red-600 shadow-2xl hover:shadow-red-500/50 transition-all duration-300 transform hover:scale-105 active:scale-95 flex items-center justify-center group"
+            >
+              <div className="text-center">
+                <AlertTriangle className="w-20 h-20 text-white mx-auto mb-2 animate-pulse" />
+                <span className="text-white font-bold text-xl">SOS</span>
+              </div>
+            </button>
+
+            <p className="text-sm text-gray-500 max-w-md mx-auto">
+              This will immediately alert your {contacts.length} trusted contact{contacts.length !== 1 ? 's' : ''} with your location and emergency details.
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="w-5 h-5" />
+              Confirm Emergency Alert
+            </DialogTitle>
+            <DialogDescription>
+              This will notify all your trusted contacts immediately.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Emergency Type</label>
+              <Select value={alertType} onValueChange={setAlertType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sos">General SOS</SelectItem>
+                  <SelectItem value="suspicious_activity">Suspicious Activity</SelectItem>
+                  <SelectItem value="feeling_unsafe">Feeling Unsafe</SelectItem>
+                  <SelectItem value="medical">Medical Emergency</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Additional Details (Optional)</label>
+              <Textarea
+                placeholder="Describe the situation..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+
+            {location && (
+              <div className="bg-teal-50 border border-teal-200 rounded-lg p-3">
+                <p className="text-sm text-teal-800 font-medium">Your location will be shared</p>
+                <p className="text-xs text-teal-600 mt-1">
+                  {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setShowDialog(false)}
+              className="flex-1"
+              disabled={isConfirming}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmSOS}
+              disabled={isConfirming}
+              className="flex-1 bg-red-600 hover:bg-red-700"
+            >
+              {isConfirming ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  Send Alert
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

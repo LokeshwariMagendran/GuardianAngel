@@ -1,0 +1,55 @@
+import React from "react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Lightbulb, ExternalLink } from "lucide-react";
+
+const tips = [
+  {
+    title: "Trust Your Instincts",
+    description: "If something feels wrong, it probably is. Don't hesitate to seek help."
+  },
+  {
+    title: "Stay Alert",
+    description: "Avoid distractions like phones when walking alone, especially at night."
+  },
+  {
+    title: "Share Your Location",
+    description: "Let trusted contacts know your whereabouts when going somewhere new."
+  },
+  {
+    title: "Emergency Numbers",
+    description: "Keep local emergency numbers saved and easily accessible."
+  }
+];
+
+export default function SafetyTips() {
+  return (
+    <Card className="border-purple-100 bg-white/80 backdrop-blur-sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Lightbulb className="w-5 h-5 text-amber-500" />
+          Safety Tips
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {tips.map((tip, index) => (
+            <div key={index} className="pb-4 border-b border-gray-100 last:border-0 last:pb-0">
+              <h4 className="font-semibold text-sm text-gray-900 mb-1">{tip.title}</h4>
+              <p className="text-xs text-gray-600">{tip.description}</p>
+            </div>
+          ))}
+          
+          <a
+            href="https://www.rainn.org/safety-prevention"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-sm text-purple-600 hover:text-purple-700 font-medium mt-4"
+          >
+            More Safety Resources
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

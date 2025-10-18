@@ -1,0 +1,223 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { X, Save, Upload, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+
+export default function IncidentForm({ incident, onSubmit, onCancel, isSubmitting }) {
+  const [formData, setFormData] = useState(incident || {
+    title: "",
+    incident_type: "harassment",
+    date_occurred: new Date().toISOString().split('T')[0],
+    location: "",
+    description: "",
+    evidence_urls: [],
+    reported_to_authorities: false,
+    case_number: ""
+  });
+  const [uploading, setUploading] = useState(false);
+
+  const handleFileUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    setUploading(true);
+    const uploadedUrls = [];
+
+    for (const file of files) {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      uploadedUrls.push(file_url);
+    }
+
+    setFormData({
+      ...formData,
+      evidence_urls: [...formData.evidence_urls, ...uploadedUrls]
+    });
+    setUploading(false);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit(formData);
+  };
+
+  return (
+    <Card className="mb-6 shadow-lg border-purple-100 bg-white/90 backdrop-blur-sm">
+      <CardHeader className="border-b border-purple-100">
+        <CardTitle className="flex items-center justify-between">
+          <span>{incident ? 'Edit Incident' : 'Log New Incident'}</span>
+          <Button variant="ghost" size="icon" onClick={onCancel}>
+            <X className="w-4 h-4" />
+          </Button>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="pt-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <Label htmlFor="title">Incident Title *</Label>
+              <Input
+                id="title"
+                value={formData.title}
+                onChange={(e) => setFormData({...formData, title: e.target.value})}
+                placeholder="Brief description of incident"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="incident_type">Incident Type *</Label>
+              <Select
+                value={formData.incident_type}
+                onValueChange={(value) => setFormData({...formData, incident_type: value})}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="harassment">Harassment</SelectItem>
+                  <SelectItem value="stalking">Stalking</SelectItem>
+                  <SelectItem value="theft">Theft</SelectItem>
+                  <SelectItem value="assault">Assault</SelectItem>
+                  <SelectItem value="scam">Scam</SelectItem>
+                  <SelectItem value="cyber_threat">Cyber Threat</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="date_occurred">Date Occurred *</Label>
+              <Input
+                id="date_occurred"
+                type="datetime-local"
+                value={formData.date_occurred}
+                onChange={(e) => setFormData({...formData, date_occurred: e.target.value})}
+                required
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <Label htmlFor="location">Location</Label>
+              <Input
+                id="location"
+                value={formData.location}
+                onChange={(e) => setFormData({...formData, location: e.target.value})}
+                placeholder="Where did this occur?"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <Label htmlFor="description">Detailed Description *</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                placeholder="Provide as much detail as possible..."
+                rows={5}
+                required
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <Label>Evidence Files</Label>
+              <div className="mt-2">
+                <label className="cursor-pointer">
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-purple-400 transition-colors">
+                    <div className="flex items-center justify-center gap-2 text-gray-600">
+                      <Upload className="w-5 h-5" />
+                      <span className="text-sm">
+                        {uploading ? 'Uploading...' : 'Upload photos, screenshots, or documents'}
+                      </span>
+                    </div>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf,.doc,.docx"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      disabled={uploading}
+                    />
+                  </div>
+                </label>
+                {formData.evidence_urls.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {formData.evidence_urls.map((url, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                        <span className="text-sm text-gray-600 truncate flex-1">Evidence file {index + 1}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setFormData({
+                            ...formData,
+                            evidence_urls: formData.evidence_urls.filter((_, i) => i !== index)
+                          })}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="md:col-span-2 space-y-3">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="reported"
+                  checked={formData.reported_to_authorities}
+                  onCheckedChange={(checked) => setFormData({...formData, reported_to_authorities: checked})}
+                />
+                <Label htmlFor="reported" className="cursor-pointer">
+                  Reported to authorities
+                </Label>
+              </div>
+
+              {formData.reported_to_authorities && (
+                <div>
+                  <Label htmlFor="case_number">Case/Report Number</Label>
+                  <Input
+                    id="case_number"
+                    value={formData.case_number}
+                    onChange={(e) => setFormData({...formData, case_number: e.target.value})}
+                    placeholder="Enter official case number"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting || uploading}
+              className="bg-gradient-to-r from-purple-500 to-teal-500 hover:from-purple-600 hover:to-teal-600"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  {incident ? 'Update Incident' : 'Log Incident'}
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
